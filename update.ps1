@@ -17,7 +17,9 @@ function Log($msg) {
     $ts = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
     Add-Content $LogFile "[$ts] $msg"
 }
-. "$PSScriptRoot\notify.ps1"
+# Alerts are optional: a missing or broken notify.ps1 must never stop a deploy.
+if (Test-Path "$PSScriptRoot\notify.ps1") { try { . "$PSScriptRoot\notify.ps1" } catch { } }
+if (-not (Get-Command Send-DeployAlert -ErrorAction SilentlyContinue)) { function Send-DeployAlert([string]$text) { } }
 
 Set-Location $RepoPath
 
@@ -83,8 +85,8 @@ try {
     }
 
     Log "Deploy complete."
-    Send-WhatsApp "[Cash Flow App] Deployed $($before.Substring(0,7)) -> $($after.Substring(0,7)) on $env:COMPUTERNAME"
+    Send-DeployAlert "[Cash Flow App] Deployed $($before.Substring(0,7)) -> $($after.Substring(0,7)) on $env:COMPUTERNAME"
 } catch {
     Log "ERROR during build/restart: $_"
-    Send-WhatsApp "[Cash Flow App] Build FAILED on $env:COMPUTERNAME: $_"
+    Send-DeployAlert "[Cash Flow App] Build FAILED on ${env:COMPUTERNAME}: $_"
 }
